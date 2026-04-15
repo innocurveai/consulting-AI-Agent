@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+.DS_Store
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 로컬에만 두는 업로드용 코드 (안내 README만 커밋)
+local-projects/**
+!local-projects/README.md
+
