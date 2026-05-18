@@ -21,6 +21,19 @@ SKIP_DIRS = frozenset(
     }
 )
 
+# 동기화 제외: 비밀값·로컬 DB 덤프 등 (컨설팅 텍스트와 무관하거나 유출 위험)
+SKIP_FILE_NAMES = frozenset(
+    {
+        ".env",
+        ".env.local",
+        ".env.development",
+        ".env.production",
+        ".env.development.local",
+        ".env.production.local",
+        ".env.test",
+    }
+)
+
 SKIP_EXT = frozenset(
     {
         ".png",
@@ -42,6 +55,9 @@ SKIP_EXT = frozenset(
         ".mp4",
         ".mp3",
         ".lock",
+        ".sqlite",
+        ".sqlite3",
+        ".db",
     }
 )
 
@@ -107,6 +123,11 @@ def _walk_files(project_dir: Path) -> list[Path]:
                     continue
                 walk(p)
             elif p.is_file():
+                if p.name in SKIP_FILE_NAMES:
+                    continue
+                low = p.name.lower()
+                if low.startswith(".env.") and not low.startswith(".env.example"):
+                    continue
                 if p.stat().st_size > MAX_FILE_BYTES:
                     continue
                 ext = p.suffix.lower()
