@@ -553,32 +553,33 @@ def _build_project_catalog_html(names: list[str], db_names: set[str] | None) -> 
     """
 
 
-def _is_cloud_runtime() -> bool:
-    """Streamlit Cloud 등 로컬 디스크에 local-projects 가 없는 환경."""
-    return not _local_projects_dir().is_dir()
+def _has_local_project_folders() -> bool:
+    """실제 프로젝트 하위 폴더가 하나라도 있는지 (README만 있는 경우 False)."""
+    return bool(_list_local_project_names())
 
 
 def _render_sidebar_project_catalog() -> None:
     st.divider()
 
     db_names = _fetch_supabase_project_names()
-    local_root = _local_projects_dir()
-    names = _list_local_project_names() if local_root.is_dir() else []
+    local_names = _list_local_project_names()
 
-    if _is_cloud_runtime():
-        if db_names:
-            names = sorted(db_names, key=str.lower)
-            st.caption("Supabase에 등록된 프로젝트 (클라우드)")
-        else:
-            st.info("Supabase 프로젝트를 불러오지 못했습니다. Secrets에 키를 설정했는지 확인하세요.")
-            return
-    elif not names:
-        st.info("프로젝트 폴더가 없습니다. `local-projects/프로젝트명/` 형태로 추가하세요.")
+    if local_names:
+        names = local_names
+        st.caption("로컬 `local-projects/` 프로젝트")
+    elif db_names:
+        names = sorted(db_names, key=str.lower)
+        st.caption("Supabase에 등록된 프로젝트 (로컬 폴더 없음 · 클라우드)")
+    else:
+        st.info(
+            "등록된 프로젝트가 없습니다. 로컬 PC에서 `local-projects/프로젝트명/` 폴더를 만든 뒤 "
+            "**Database 동기화**로 Supabase에 올리면, 클라우드에서도 목록이 표시됩니다."
+        )
         return
 
     st.markdown(_build_project_catalog_html(names, db_names), unsafe_allow_html=True)
 
-    if db_names is not None and not _is_cloud_runtime():
+    if db_names is not None and local_names:
         db_only = sorted(db_names - set(names), key=str.lower)
         if db_only:
             with st.expander(f"DB에만 있는 프로젝트 ({len(db_only)})", expanded=False):
@@ -591,8 +592,11 @@ def _render_sidebar_sync() -> None:
     st.divider()
     st.markdown("**로컬 프로젝트 동기화**")
 
-    if _is_cloud_runtime():
-        st.caption("**Database 동기화**는 로컬 PC에서만 가능합니다. (클라우드에는 `local-projects` 폴더가 없음)")
+    if not _has_local_project_folders():
+        st.caption(
+            "**Database 동기화**는 로컬 PC에 `local-projects/프로젝트명/` 폴더가 있을 때만 "
+            "사용할 수 있습니다. (GitHub/클라우드에는 코드 폴더가 올라가지 않음)"
+        )
         return
 
     st.caption("`local-projects/`에 추가한 폴더·파일을 Supabase에 업로드합니다.")
