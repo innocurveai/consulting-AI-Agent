@@ -22,7 +22,7 @@ Supabase에 저장된 프로젝트 코드를 불러와 OpenAI로 발표·컨설�
 
 ```powershell
 cd "c:\Users\samsung-user\consulting program"
-py -m pip install -r streamlit_app/requirements.txt
+py -m pip install -r requirements.txt
 py -m streamlit run streamlit_app/app.py
 ```
 

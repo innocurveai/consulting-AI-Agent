@@ -102,6 +102,19 @@ def _root() -> Path:
 
 def _load_env() -> None:
     load_dotenv(_root() / ".env")
+    for key in (
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "SUPABASE_URL",
+        "SUPABASE_ANON_KEY",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "LOCAL_PROJECTS_DIR",
+    ):
+        try:
+            if key in st.secrets and not os.environ.get(key, "").strip():
+                os.environ[key] = str(st.secrets[key])
+        except Exception:
+            pass
 
 
 @st.cache_resource
@@ -540,23 +553,32 @@ def _build_project_catalog_html(names: list[str], db_names: set[str] | None) -> 
     """
 
 
+def _is_cloud_runtime() -> bool:
+    """Streamlit Cloud 등 로컬 디스크에 local-projects 가 없는 환경."""
+    return not _local_projects_dir().is_dir()
+
+
 def _render_sidebar_project_catalog() -> None:
     st.divider()
 
+    db_names = _fetch_supabase_project_names()
     local_root = _local_projects_dir()
-    if not local_root.is_dir():
-        st.warning(f"`{local_root}` 폴더가 없습니다.")
-        return
+    names = _list_local_project_names() if local_root.is_dir() else []
 
-    names = _list_local_project_names()
-    if not names:
+    if _is_cloud_runtime():
+        if db_names:
+            names = sorted(db_names, key=str.lower)
+            st.caption("Supabase에 등록된 프로젝트 (클라우드)")
+        else:
+            st.info("Supabase 프로젝트를 불러오지 못했습니다. Secrets에 키를 설정했는지 확인하세요.")
+            return
+    elif not names:
         st.info("프로젝트 폴더가 없습니다. `local-projects/프로젝트명/` 형태로 추가하세요.")
         return
 
-    db_names = _fetch_supabase_project_names()
     st.markdown(_build_project_catalog_html(names, db_names), unsafe_allow_html=True)
 
-    if db_names is not None:
+    if db_names is not None and not _is_cloud_runtime():
         db_only = sorted(db_names - set(names), key=str.lower)
         if db_only:
             with st.expander(f"DB에만 있는 프로젝트 ({len(db_only)})", expanded=False):
@@ -568,11 +590,12 @@ def _render_sidebar_project_catalog() -> None:
 def _render_sidebar_sync() -> None:
     st.divider()
     st.markdown("**로컬 프로젝트 동기화**")
-    st.caption("`local-projects/`에 추가한 폴더·파일을 Supabase에 업로드합니다.")
 
-    local_root = _local_projects_dir()
-    if not local_root.is_dir():
-        st.warning(f"`{local_root}` 폴더가 없습니다. 먼저 프로젝트 폴더를 만드세요.")
+    if _is_cloud_runtime():
+        st.caption("**Database 동기화**는 로컬 PC에서만 가능합니다. (클라우드에는 `local-projects` 폴더가 없음)")
+        return
+
+    st.caption("`local-projects/`에 추가한 폴더·파일을 Supabase에 업로드합니다.")
 
     if supabase_client() is None:
         st.caption("동기화하려면 루트 `.env`에 Supabase 키를 설정하세요.")
@@ -1177,7 +1200,11 @@ def main() -> None:
     )
 
     if supabase_client() is None:
-        st.error("프로젝트 루트 `.env`에 `SUPABASE_URL`, `SUPABASE_ANON_KEY`(또는 SERVICE_ROLE)를 설정해 주세요.")
+        st.error(
+            "Supabase 연결 정보가 없습니다. 로컬은 루트 `.env`, "
+            "Streamlit Cloud는 **Settings → Secrets**에 "
+            "`SUPABASE_URL`, `SUPABASE_ANON_KEY`(또는 SERVICE_ROLE)를 설정해 주세요."
+        )
         st.stop()
 
     render_upload_section()
